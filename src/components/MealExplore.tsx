@@ -58,8 +58,8 @@ export default function MealExplore() {
             const options = MEAL_POOL.filter(m => m.tag === tag && (!vegetarian || vegetarianMeals.has(m.name)));
             const meal = options[(getDaySeed() + index * 7 + (swaps[tag] ?? 0)) % options.length];
             const recipe = recipes[meal.name];
-            return <article key={meal.name} className={card + " flex flex-col items-start gap-3"}>
-              <span className="text-xs font-bold uppercase tracking-wide">{tag}</span>
+            return <article key={meal.name} data-course={tag} className={card + " recipe-card flex flex-col items-start gap-3"}>
+              <span className="course-label text-xs font-bold uppercase tracking-wide">{tag}</span>
               <h3 aria-live="polite" className="grow text-xl font-extrabold">{meal.name}</h3>
               <details className="w-full text-sm">
                 <summary className="cursor-pointer font-bold underline">View recipe</summary>

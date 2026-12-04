@@ -25,3 +25,15 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+:where(section[id]) { scroll-margin-top: 1.5rem; }
+:where(button, a, summary, input, select):focus-visible { outline: 3px solid #225d49; outline-offset: 3px; }
+.recipe-card { border-top-width: 7px; border-top-color: var(--course); }
+.recipe-card[data-course="breakfast"] { --course: #d69419; --tint: #ffedbe; }
+.recipe-card[data-course="lunch"] { --course: #458565; --tint: #dff1df; }
+.recipe-card[data-course="dinner"] { --course: #b9503d; --tint: #ffded4; }
+.recipe-card[data-course="snack"] { --course: #876499; --tint: #f1e1f7; }
+.course-label { background: var(--tint); padding: .3rem .7rem; border-radius: 2rem; letter-spacing: .08em; }
+#sample { background: #fffdf8; }
+#manual, #log { border-top: 1px solid #d7c8b7; padding-top: 2rem; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; } }

@@ -89,6 +89,7 @@ export default function Home() {
   const [portionScale, setPortionScale] = useState(1);
   const [scanError, setScanError] = useState<string | null>(null);
 
+  const [manualPhoto, setManualPhoto] = useState<string | null>(null);
   const [manualMeal, setManualMeal] = useState<Omit<ScanResult, "confidence"> | null>(null);
 
   const [foodLog, setFoodLog] = useState<FoodLogEntry[]>([]);
@@ -260,6 +261,7 @@ export default function Home() {
   }
 
   function startManualEntry() {
+    setManualPhoto(null);
     setManualMeal({ name: "", calories: 0, protein: 0, carbs: 0, fiber: 0, sugar: 0, fat: 0 });
   }
 
@@ -269,12 +271,13 @@ export default function Home() {
       ...manualMeal,
       confidence: "manual",
       id: crypto.randomUUID(),
-      image: null,
+      image: manualPhoto,
       timestamp: Date.now(),
       source: "manual",
     };
     setFoodLog((prev) => [entry, ...prev]);
     setManualMeal(null);
+    setManualPhoto(null);
   }
 
   function addSearchedFood(food: {
@@ -345,19 +348,17 @@ export default function Home() {
           <span className={`${display.className} text-xl font-extrabold tracking-tight`}>
             PLATE<span className="text-[#FF5A5F]">.</span>
           </span>
-          {onboarded && (
             <nav className="flex items-center gap-3 text-xs font-bold uppercase tracking-wide sm:gap-6">
-              <a href="#targets" className="hidden hover:text-[#FF5A5F] sm:inline">Targets</a>
-              <a href="#picks" className="hidden hover:text-[#FF5A5F] sm:inline">Meals</a>
-              <a href="#log" className="hidden hover:text-[#FF5A5F] sm:inline">Log</a>
-              <button
+              {dashboardOpen && <a href="#targets" className="hidden hover:text-[#FF5A5F] sm:inline">Targets</a>}
+              <a href="#picks" className="hover:underline">Recipes</a>
+              <a href="#log" className="hover:underline">Journal</a>
+              {onboarded && <button
                 onClick={openSetup}
                 className="rounded-full border-[3px] border-[#251A14] bg-white px-4 py-2 text-[11px] font-bold shadow-[3px_3px_0_0_#251A14] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_#251A14]"
               >
                 Edit details
-              </button>
+              </button>}
             </nav>
-          )}
         </div>
       </header>
 
@@ -370,16 +371,16 @@ export default function Home() {
         <div className="relative grid items-center gap-12 md:grid-cols-[1.1fr_0.9fr]">
           <div>
             <p className={`${mono.className} text-xs font-semibold uppercase tracking-[0.2em] text-[#251A14]/50`}>
-              Meal ideas &amp; photo estimates
+              Recipes &amp; meal journal
             </p>
             <h1 className={`${display.className} mt-4 max-w-xl text-4xl font-extrabold leading-[1.05] md:text-6xl`}>
-              Snap a meal. Review your <span className="text-[#FF5A5F]">plate</span>.
+              Find your next favourite <span className="text-[#FF5A5F]">plate</span>.
             </h1>
             <p className="mt-5 max-w-md text-lg font-medium text-[#251A14]/70">
-              Explore meal ideas or try reviewing a photo. No profile needed.
+              Swap recipes, explore ingredients and keep a personal meal journal. No account needed.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#sample" className={BTN_PRIMARY}>Try a sample scan</a>
+              <a href="#sample" className={BTN_PRIMARY}>Preview a scan</a>
               <a href="#picks" className={BTN_SECONDARY}>Explore meals</a>
             </div>
           </div>
@@ -467,7 +468,8 @@ export default function Home() {
       </section>
 
       {/* Dashboard */}
-      <div hidden={!dashboardOpen}>
+      <div>
+        <div hidden={!dashboardOpen}>
         <section id="targets" className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
           <div className="grid gap-8 md:grid-cols-[0.9fr_1.1fr]">
             <div className={`${CARD} flex flex-col items-center justify-center p-8 text-center`}>
@@ -533,7 +535,8 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
+        </div>
+        <section id="scan" className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
           <h2 className={`${display.className} text-xl font-extrabold`}>Scan a meal</h2>
           <div className="mt-6 grid gap-8 md:grid-cols-2">
             <div className="rounded-3xl border-[3px] border-dashed border-[#251A14] bg-white p-8 text-center">
@@ -557,6 +560,12 @@ export default function Home() {
                   {scanning ? "Analyzing..." : "Scan meal"}
                 </button>
               )}
+              {imagePreview && !pendingMeal && !scanning && <button className="mt-4 text-sm font-bold underline" onClick={() => {
+                setManualMeal({ name: "", calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0 });
+                setManualPhoto(imagePreview);
+                discardScan();
+                document.getElementById("manual")?.scrollIntoView();
+              }}>Journal this photo without scanning</button>}
               {scanError && <p role="alert" className="mt-3 text-xs font-semibold text-[#FF5A5F]">{scanError}</p>}
             </div>
 
@@ -574,8 +583,8 @@ export default function Home() {
                       <option value={0.5}>Half</option><option value={1}>As pictured</option><option value={2}>Double</option>
                     </select>
                   </label>
-                  <p className="mb-3 text-sm">Check portion sizes and adjust the estimates below. Editing the food list does not recalculate them.</p>
-                  <MealEditor value={pendingMeal} onChange={(v) => setPendingMeal({ ...pendingMeal, ...v })} />
+                  <p hidden={!dashboardOpen} className="mb-3 text-sm">Check portion sizes and adjust the estimates below. Editing the food list does not recalculate them.</p>
+                  <MealEditor showNutrition={dashboardOpen} value={pendingMeal} onChange={(v) => setPendingMeal({ ...pendingMeal, ...v })} />
                   <div className="mt-4 flex gap-2">
                     <button onClick={confirmScan} className={`${BTN_PRIMARY} flex-1 text-xs uppercase tracking-wide`}>
                       Log this meal
@@ -600,11 +609,11 @@ export default function Home() {
             Look up real nutrition data instead of typing it in by hand.
           </p>
           <div className="mt-6 max-w-md">
-            <FoodSearch onAddFood={addSearchedFood} />
+            <FoodSearch showNutrition={dashboardOpen} onAddFood={addSearchedFood} />
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
+        <section id="manual" className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
           <div className="flex items-center justify-between">
             <h2 className={`${display.className} text-xl font-extrabold`}>Add a meal manually</h2>
             {!manualMeal && (
@@ -615,7 +624,7 @@ export default function Home() {
           </div>
           {manualMeal && (
             <div className={`${CARD} mt-6 max-w-md p-6`}>
-              <MealEditor value={manualMeal} onChange={setManualMeal} />
+              <MealEditor showNutrition={dashboardOpen} value={manualMeal} onChange={setManualMeal} />
               <div className="mt-4 flex gap-2">
                 <button
                   onClick={confirmManual}
@@ -634,7 +643,7 @@ export default function Home() {
 
         <section id="log" className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
           <div className="flex items-center justify-between">
-            <h2 className={`${display.className} text-xl font-extrabold`}>Food log</h2>
+            <h2 className={`${display.className} text-xl font-extrabold`}>Meal journal</h2>
             {foodLog.length > 0 && (
               <button onClick={() => setFoodLog([])} className="text-xs font-bold uppercase tracking-wide text-[#251A14]/50 hover:text-[#FF5A5F]">
                 Clear all
@@ -659,7 +668,7 @@ export default function Home() {
                   <div className="p-4">
                     {editingId === entry.id && editDraft ? (
                       <>
-                        <MealEditor value={editDraft} onChange={setEditDraft} />
+                        <MealEditor showNutrition={dashboardOpen} value={editDraft} onChange={setEditDraft} />
                         <div className="mt-3 flex gap-2">
                           <button onClick={saveEdit} className={`${BTN_PRIMARY} flex-1 py-2 text-[10px] uppercase tracking-wide`}>
                             Save
@@ -682,7 +691,7 @@ export default function Home() {
                         <p className={`${mono.className} mt-1 text-[10px] font-semibold text-[#251A14]/40`}>
                           {new Date(entry.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                         </p>
-                        <div className={`${mono.className} mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-medium text-[#251A14]/60`}>
+                        <div className={`${dashboardOpen ? "grid" : "hidden"} ${mono.className} mt-3 grid-cols-2 gap-x-4 gap-y-1 text-xs font-medium text-[#251A14]/60`}>
                           <div className="flex justify-between"><span>Calories</span><span className="font-bold text-[#251A14]">{entry.calories}</span></div>
                           <div className="flex justify-between"><span>Protein</span><span>{entry.protein}g</span></div>
                           <div className="flex justify-between"><span>Carbs</span><span>{entry.carbs}g</span></div>
@@ -699,7 +708,7 @@ export default function Home() {
           )}
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
+        <section hidden={!dashboardOpen} className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
           <h2 className={`${display.className} text-xl font-extrabold`}>Weight trend</h2>
           <div className="mt-6">
             <WeightChart history={weightHistory} unit={unit} />

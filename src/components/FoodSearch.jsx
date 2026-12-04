@@ -9,7 +9,7 @@ function scale(value, multiplier) {
   return Math.round(value * multiplier * 10) / 10;
 }
 
-export default function FoodSearch({ onAddFood }) {
+export default function FoodSearch({ onAddFood, showNutrition = true }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -108,7 +108,7 @@ export default function FoodSearch({ onAddFood }) {
                       {food.brand}
                     </p>
                   )}
-                  <p className="mt-1 font-mono text-xs font-semibold" style={{ color: 'rgba(37,26,20,0.65)' }}>
+                  <p hidden={!showNutrition} className="mt-1 font-mono text-xs font-semibold" style={{ color: 'rgba(37,26,20,0.65)' }}>
                     {scale(food.calories, multiplier)} kcal · P {scale(food.protein, multiplier)}g ·{' '}
                     C {scale(food.carbs, multiplier)}g · F {scale(food.fat, multiplier)}g
                   </p>

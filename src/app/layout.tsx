@@ -3,8 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PLATE - Personal Nutrition",
-  description: "Scan meals, track macros, and hit your targets.",
+  title: "PLATE · Recipes & Meal Journal",
+  description: "Discover meals, swap recipes and keep a food journal in your browser.",
 };
 
 const geistSans = Geist({
