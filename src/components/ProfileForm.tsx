@@ -33,18 +33,6 @@ export default function ProfileForm({ profile, onChange }: ProfileFormProps) {
     <div className="grid gap-5">
       <div className="grid grid-cols-2 gap-4">
         <label className="block">
-          <span className="text-[11px] font-bold uppercase tracking-wide text-[#251A14]/60">Age</span>
-          <input
-            type="number"
-            min={13}
-            max={100}
-            value={profile.age}
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => set("age", Number(e.target.value) || 0)}
-            className={inputClass}
-          />
-        </label>
-        <label className="block">
           <span className="text-[11px] font-bold uppercase tracking-wide text-[#251A14]/60">Height (cm)</span>
           <input
             type="number"
@@ -79,7 +67,7 @@ export default function ProfileForm({ profile, onChange }: ProfileFormProps) {
       <div>
         <span className="text-[11px] font-bold uppercase tracking-wide text-[#251A14]/60">Goal</span>
         <div className="mt-1 flex gap-2">
-          {GOALS.map((g) => (
+          {profile.age >= 18 && GOALS.map((g) => (
             <button
               type="button"
               key={g.value}

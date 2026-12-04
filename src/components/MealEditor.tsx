@@ -7,7 +7,7 @@ interface MealEditorProps {
   onChange: (v: Omit<ScanResult, "confidence">) => void;
 }
 
-const FIELDS: { key: keyof Omit<ScanResult, "confidence" | "name">; label: string; suffix: string }[] = [
+const FIELDS: { key: keyof Omit<ScanResult, "confidence" | "name" | "ingredients">; label: string; suffix: string }[] = [
   { key: "calories", label: "Calories", suffix: "kcal" },
   { key: "protein", label: "Protein", suffix: "g" },
   { key: "carbs", label: "Carbs", suffix: "g" },

@@ -67,12 +67,11 @@ export function calcStreak(foodLog: FoodLogEntry[], calorieTarget: number) {
   return { current, longest };
 }
 
-export function calcWeeklySummary(foodLog: FoodLogEntry[], calorieTarget: number) {
+export function calcWeeklySummary(foodLog: FoodLogEntry[]) {
   const totals = dailyTotals(foodLog);
-  const days: { label: string; hit: boolean }[] = [];
+  const days: { label: string; logged: boolean }[] = [];
   let sumCalories = 0;
   let sumProtein = 0;
-  let daysHit = 0;
   let loggedDays = 0;
 
   const cursor = new Date();
@@ -81,14 +80,12 @@ export function calcWeeklySummary(foodLog: FoodLogEntry[], calorieTarget: number
     const key = cursor.toISOString().slice(0, 10);
     const day = totals.get(key);
     const label = cursor.toLocaleDateString([], { weekday: "short" });
-    const hit = day ? isHit(day.calories, calorieTarget) : false;
-    days.push({ label, hit });
+    days.push({ label, logged: Boolean(day) });
     if (day) {
       sumCalories += day.calories;
       sumProtein += day.protein;
       loggedDays++;
     }
-    if (hit) daysHit++;
     cursor.setDate(cursor.getDate() + 1);
   }
 
@@ -96,6 +93,6 @@ export function calcWeeklySummary(foodLog: FoodLogEntry[], calorieTarget: number
     days,
     avgCalories: loggedDays > 0 ? Math.round(sumCalories / loggedDays) : 0,
     avgProtein: loggedDays > 0 ? Math.round(sumProtein / loggedDays) : 0,
-    daysHit,
+    loggedDays,
   };
 }

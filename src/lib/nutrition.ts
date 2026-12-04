@@ -19,6 +19,7 @@ export const DEFAULT_PROFILE: Profile = {
 };
 
 export interface ScanResult {
+  ingredients?: string;
   name: string;
   calories: number;
   protein: number;
@@ -85,12 +86,14 @@ export function getDaySeed() {
   return Math.floor(Date.now() / 86400000);
 }
 
-const MEAL_POOL: Meal[] = [
+export const MEAL_POOL: Meal[] = [
   { tag: "breakfast", name: "Veggie Omelette", calories: 380, protein: 24, carbs: 10, fat: 26 },
   { tag: "breakfast", name: "Greek Yogurt & Berry Bowl", calories: 320, protein: 22, carbs: 38, fat: 8 },
   { tag: "breakfast", name: "Oats with Peanut Butter", calories: 410, protein: 18, carbs: 52, fat: 14 },
   { tag: "breakfast", name: "Smoked Salmon Bagel", calories: 440, protein: 26, carbs: 46, fat: 16 },
 
+  { tag: "dinner", name: "Bean & Pepper Tacos", calories: 460, protein: 19, carbs: 65, fat: 14 },
+  { tag: "lunch", name: "Chickpea & Cucumber Wrap", calories: 420, protein: 16, carbs: 58, fat: 13 },
   { tag: "lunch", name: "Grilled Chicken Salad", calories: 480, protein: 42, carbs: 28, fat: 20 },
   { tag: "lunch", name: "Turkey & Avocado Wrap", calories: 460, protein: 32, carbs: 40, fat: 18 },
   { tag: "lunch", name: "Quinoa Buddha Bowl", calories: 500, protein: 22, carbs: 58, fat: 16 },

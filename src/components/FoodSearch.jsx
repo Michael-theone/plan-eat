@@ -1,7 +1,7 @@
 // components/FoodSearch.jsx
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 
 const PRESET_PORTIONS = [0.5, 1, 1.5, 2];
 
@@ -15,33 +15,30 @@ export default function FoodSearch({ onAddFood }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [portions, setPortions] = useState({});
-  const debounceRef = useRef(null);
+
 
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    if (query.trim().length < 2) {
-      setResults([]);
-      return;
-    }
-
-    debounceRef.current = setTimeout(async () => {
+    if (query.trim().length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/food-search?q=${encodeURIComponent(query)}`);
+        const res = await fetch(`/api/food-search?q=${encodeURIComponent(query)}`, {signal: controller.signal});
         const data = await res.json();
         if (data.error) throw new Error(data.error);
+        if (controller.signal.aborted) return;
         setResults(data.foods || []);
-      } catch (err) {
+      } catch {
+        if (controller.signal.aborted) return;
         setError('Search failed — try again');
         setResults([]);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 400);
 
-    return () => clearTimeout(debounceRef.current);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [query]);
 
   function handleAdd(food) {
@@ -76,7 +73,8 @@ export default function FoodSearch({ onAddFood }) {
       <input
         type="text"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Search a food"
+        onChange={(e) => { setQuery(e.target.value); setResults([]); setLoading(false); setError(null); }}
         placeholder="Search a food (e.g. chicken breast)"
         className="food-search-input w-full rounded-full outline-none"
         style={{

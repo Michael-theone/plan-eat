@@ -17,8 +17,8 @@ export async function POST(req: NextRequest) {
           },
         },
         `Identify the food in this photo and estimate its nutrition. Respond with ONLY raw JSON, no markdown, no code fences, in exactly this shape:
-{"name": string, "calories": number, "protein": number, "carbs": number, "fat": number, "fiber": number, "sugar": number, "confidence": "high" | "medium" | "low"}
-All values besides name/confidence are grams, except calories which is kcal. These are rough estimates for a home nutrition app, not medical advice. If the image isn't food, set "name" to "Not food".`,
+{"ingredients": "comma-separated visible foods", "name": string, "calories": number, "protein": number, "carbs": number, "fat": number, "fiber": number, "sugar": number, "confidence": "high" | "medium" | "low"}
+All numeric values are grams, except calories which is kcal. These are rough estimates for a home nutrition app, not medical advice. If the image isn't food, set "name" to "Not food".`,
       ],
     });
 
@@ -26,9 +26,19 @@ All values besides name/confidence are grams, except calories which is kcal. The
     const clean = raw.replace(/```json|```/g, "").trim();
     const result = JSON.parse(clean);
 
+    if (typeof result?.name === "string" && result.name.trim().toLowerCase() === "not food") {
+      return NextResponse.json({ error: "No meal found. Choose a photo that clearly shows food." }, { status: 422 });
+    }
+    const nutrients = ["calories", "protein", "carbs", "fat", "fiber", "sugar"];
+    if (!result || typeof result.name !== "string" || !result.name.trim() ||
+        typeof result.ingredients !== "string" ||
+        !["high", "medium", "low"].includes(result.confidence) ||
+        !nutrients.every(key => Number.isFinite(result[key]) && result[key] >= 0)) {
+      return NextResponse.json({ error: "The scan was incomplete. Try another meal photo." }, { status: 502 });
+    }
     return NextResponse.json(result);
   } catch (err) {
-    console.error("Scan error:", err);
-    return NextResponse.json({ error: "Could not analyze that image" }, { status: 500 });
+    console.error("Scan failed", err instanceof Error ? err.name : "unknown error");
+    return NextResponse.json({ error: "Scanning is temporarily unavailable. Try again later or add a meal manually." }, { status: 500 });
   }
 }

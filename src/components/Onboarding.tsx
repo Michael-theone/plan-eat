@@ -27,21 +27,25 @@ export default function Onboarding({
 
   // Keeps the form synced once your saved weight/profile finish loading
   // from storage (happens a beat after the very first render).
-  useEffect(() => setWeight(initialWeight), [initialWeight]);
-  useEffect(() => setUnit(initialUnit), [initialUnit]);
-  useEffect(() => setProfile(initialProfile), [initialProfile]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setWeight(initialWeight);
+      setUnit(initialUnit);
+      setProfile(initialProfile);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [initialWeight, initialUnit, initialProfile]);
 
   useEffect(() => {
-    setVisible(false);
-    const t = setTimeout(() => setVisible(true), 30);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setVisible(true), 30);
+    return () => clearTimeout(timer);
   }, [started]);
 
   if (!started) {
     return (
       <div className={`flex justify-center pb-16 transition-opacity duration-500 ${visible ? "opacity-100" : "opacity-0"}`}>
         <button
-          onClick={() => setStarted(true)}
+          onClick={() => { setVisible(false); setStarted(true); }}
           className="rounded-sm bg-[#1A1A16] px-8 py-3 text-sm font-semibold uppercase tracking-wide text-[#FBF8F2] transition hover:bg-[#E4572E]"
         >
           Get started

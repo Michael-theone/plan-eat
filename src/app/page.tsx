@@ -3,13 +3,13 @@
 import { useState, useEffect } from "react";
 import type { ChangeEvent } from "react";
 import { Unbounded, Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
-import { TAG_COLOR, pickMeals, calcTargets, DEFAULT_PROFILE, getDaySeed } from "@/lib/nutrition";
+import {  calcTargets, DEFAULT_PROFILE } from "@/lib/nutrition";
 import type { Profile, ScanResult, FoodLogEntry, WeightEntry } from "@/lib/nutrition";
-import { calcStreak, calcWeeklySummary } from "@/lib/insights";
+import { calcWeeklySummary } from "@/lib/insights";
 import ProfileForm from "@/components/ProfileForm";
 import WeightChart from "@/components/WeightChart";
 import MealEditor from "@/components/MealEditor";
-import StreakCard from "@/components/StreakCard";
+import MealExplore from "@/components/MealExplore";
 import WeeklySummaryCard from "@/components/WeeklySummaryCard";
 import TipJar from "@/components/TipJar";
 import PlateRing from "@/components/PlateRing";
@@ -70,12 +70,23 @@ export default function Home() {
 
   const [onboarded, setOnboarded] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
-  const formOpen = !onboarded || editingProfile;
+  const [ageInput, setAgeInput] = useState("");
+  const [ageChecked, setAgeChecked] = useState(false);
+  const [exploreOnly, setExploreOnly] = useState(false);
+  function openSetup() {
+    setAgeInput(onboarded ? String(profile.age) : "");
+    setAgeChecked(false);
+    setExploreOnly(false);
+    setEditingProfile(true);
+  }
+  const formOpen = editingProfile;
+  const dashboardOpen = onboarded && !formOpen && profile.age >= 18;
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageType, setImageType] = useState<string>("image/jpeg");
   const [scanning, setScanning] = useState(false);
   const [pendingMeal, setPendingMeal] = useState<ScanResult | null>(null);
+  const [portionScale, setPortionScale] = useState(1);
   const [scanError, setScanError] = useState<string | null>(null);
 
   const [manualMeal, setManualMeal] = useState<Omit<ScanResult, "confidence"> | null>(null);
@@ -84,7 +95,9 @@ export default function Home() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Omit<ScanResult, "confidence"> | null>(null);
 
+  const [restored, setRestored] = useState(false);
   useEffect(() => {
+    const timer = window.setTimeout(() => {
     const savedWeight = localStorage.getItem("plate-weight");
     const savedUnit = localStorage.getItem("plate-unit");
     if (savedWeight) setWeight(Number(savedWeight));
@@ -113,34 +126,40 @@ export default function Home() {
         setFoodLog(JSON.parse(savedLog));
       } catch {}
     }
+      setRestored(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
+    if (!restored) return;
     localStorage.setItem("plate-weight", String(weight));
     localStorage.setItem("plate-unit", unit);
-  }, [weight, unit]);
+  }, [restored, weight, unit]);
 
   useEffect(() => {
+    if (!restored) return;
     localStorage.setItem("plate-profile", JSON.stringify(profile));
-  }, [profile]);
+  }, [restored, profile]);
 
   useEffect(() => {
+    if (!restored) return;
     localStorage.setItem("plate-onboarded", String(onboarded));
-  }, [onboarded]);
+  }, [restored, onboarded]);
 
   useEffect(() => {
+    if (!restored) return;
     localStorage.setItem("plate-weight-history", JSON.stringify(weightHistory));
-  }, [weightHistory]);
+  }, [restored, weightHistory]);
 
   useEffect(() => {
+    if (!restored) return;
     localStorage.setItem("plate-food-log", JSON.stringify(foodLog));
-  }, [foodLog]);
+  }, [restored, foodLog]);
 
   const weightKg = unit === "kg" ? weight : weight * 0.453592;
   const { calories, protein, carbs, fat } = calcTargets(weightKg, profile);
-  const recommended = pickMeals(calories, getDaySeed());
-  const { current: streakCurrent, longest: streakLongest } = calcStreak(foodLog, calories);
-  const weeklySummary = calcWeeklySummary(foodLog, calories);
+  const weeklySummary = calcWeeklySummary(foodLog);
 
   const todayEntries = foodLog.filter(isToday);
   const todayTotals = todayEntries.reduce(
@@ -168,6 +187,7 @@ export default function Home() {
   }
 
   function handleShowTargets() {
+    if (profile.age < 18 || profile.age > 100 || weight <= 0 || profile.heightCm < 100 || profile.heightCm > 250) return;
     logWeightToday();
     setOnboarded(true);
     setEditingProfile(false);
@@ -200,12 +220,23 @@ export default function Home() {
       });
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error || "Scan failed");
+      setPortionScale(1);
       setPendingMeal(data);
-    } catch {
-      setScanError("Couldn't analyze that photo. Try a clearer shot.");
+    } catch (error) {
+      setScanError(error instanceof Error ? error.message : "Scan unavailable. Try again later.");
     } finally {
       setScanning(false);
     }
+  }
+
+  function changeScanPortion(next: number) {
+    if (!pendingMeal) return;
+    const adjusted = { ...pendingMeal };
+    for (const field of ["calories", "protein", "carbs", "fat", "fiber", "sugar"] as const) {
+      adjusted[field] = pendingMeal[field] * next / portionScale;
+    }
+    setPendingMeal(adjusted);
+    setPortionScale(next);
   }
 
   function confirmScan() {
@@ -320,7 +351,7 @@ export default function Home() {
               <a href="#picks" className="hidden hover:text-[#FF5A5F] sm:inline">Meals</a>
               <a href="#log" className="hidden hover:text-[#FF5A5F] sm:inline">Log</a>
               <button
-                onClick={() => setEditingProfile(true)}
+                onClick={openSetup}
                 className="rounded-full border-[3px] border-[#251A14] bg-white px-4 py-2 text-[11px] font-bold shadow-[3px_3px_0_0_#251A14] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_#251A14]"
               >
                 Edit details
@@ -339,53 +370,52 @@ export default function Home() {
         <div className="relative grid items-center gap-12 md:grid-cols-[1.1fr_0.9fr]">
           <div>
             <p className={`${mono.className} text-xs font-semibold uppercase tracking-[0.2em] text-[#251A14]/50`}>
-              Personal nutrition, not a generic chart
+              Meal ideas &amp; photo estimates
             </p>
             <h1 className={`${display.className} mt-4 max-w-xl text-4xl font-extrabold leading-[1.05] md:text-6xl`}>
-              Know exactly what&apos;s on your <span className="text-[#FF5A5F]">plate</span>.
+              Snap a meal. Review your <span className="text-[#FF5A5F]">plate</span>.
             </h1>
             <p className="mt-5 max-w-md text-lg font-medium text-[#251A14]/70">
-              Log your weight, scan a meal, and get targets built around your body — updated as you go.
+              Explore meal ideas or try reviewing a photo. No profile needed.
             </p>
-            {!onboarded && (
-              <a href="#get-started" className={`${BTN_PRIMARY} mt-8 inline-block`}>
-                Get started
-              </a>
-            )}
-          </div>
-          <div className="flex justify-center">
-            <div className={`${CARD} p-8`}>
-              <PlateRing
-                segments={[
-                  { label: "Protein", value: 30, color: "#FF5A5F" },
-                  { label: "Carbs", value: 45, color: "#FFB627" },
-                  { label: "Fat", value: 25, color: "#8BC34A" },
-                ]}
-                progress={0.62}
-                centerValue="1,580"
-                centerLabel="of 2,540 kcal"
-              />
-              <p className={`${mono.className} mt-4 text-center text-[10px] font-semibold uppercase tracking-[0.15em] text-[#251A14]/40`}>
-                Example day
-              </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="#sample" className={BTN_PRIMARY}>Try a sample scan</a>
+              <a href="#picks" className={BTN_SECONDARY}>Explore meals</a>
             </div>
+          </div>
+          <div className={CARD + " overflow-hidden"}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/sample-salad.jpg" alt="Chicken and quinoa salad with vegetables" width="700" height="700" className="aspect-[4/3] w-full object-cover" />
           </div>
         </div>
       </section>
 
-      {/* Get started / edit profile */}
+      <MealExplore />
+      {!onboarded && !editingProfile && <div className="mx-auto max-w-6xl px-6 pb-12 md:px-12"><button onClick={openSetup} className={BTN_SECONDARY}>Nutrition estimates</button></div>}
       <section id="get-started" className="mx-auto max-w-6xl px-6 md:px-12">
-        <div
-          className={`overflow-hidden transition-all duration-500 ease-out ${
-            formOpen ? "max-h-[3000px] opacity-100" : "max-h-0 opacity-0"
-          }`}
-        >
+        {formOpen && !ageChecked && <form className={CARD + " mb-12 max-w-lg p-6"} onSubmit={event => {
+          event.preventDefault();
+          const age = Number(ageInput);
+          if (age < 18) { setExploreOnly(true); return; }
+          setProfile({...profile, age});
+          setAgeChecked(true);
+        }}>
+          <h2 className="mb-3 text-2xl font-bold">Nutrition estimates</h2>
+          <label className="block font-bold">How old are you?
+            <input type="number" min="1" max="100" required value={ageInput} onChange={e => {setAgeInput(e.target.value); setExploreOnly(false);}} className="ml-3 w-20 rounded-lg border-2 p-2" />
+          </label>
+          {exploreOnly ? <div role="status" className="mt-4"><p>For under-18s, PLATE offers meal ideas and recipes without weight tracking.</p>
+            <a href="#picks" onClick={() => setEditingProfile(false)} className={BTN_PRIMARY + " my-3 inline-block"}>Explore meal ideas</a></div> :
+            <button className={BTN_PRIMARY + " mt-4"}>Continue</button>}
+          <button type="button" className="ml-3 underline" onClick={() => setEditingProfile(false)}>Cancel</button>
+        </form>}
+        <div hidden={!formOpen || !ageChecked}>
           <div className={`${CARD} mb-16 p-8 md:p-12`}>
             <h2 className={`${display.className} text-2xl font-extrabold`}>
               {onboarded ? "Update your details" : "Let's build your targets"}
             </h2>
             <p className="mt-1 text-sm font-medium text-[#251A14]/60">
-              Takes about a minute — this drives every number below.
+              For adults aged 18 and over. Profile details are saved in this browser. Clear this site’s browser data to remove them.
             </p>
 
             <div className="mt-8 grid gap-10 md:grid-cols-2">
@@ -395,6 +425,7 @@ export default function Home() {
                   <input
                     type="number"
                     min={0}
+                    aria-label={unit === "kg" ? "Weight in kilograms" : "Weight in pounds"}
                     value={weight}
                     onFocus={(e) => e.target.select()}
                     onChange={(e) => setWeight(Number(e.target.value) || 0)}
@@ -405,7 +436,8 @@ export default function Home() {
                       <button
                         key={u}
                         type="button"
-                        onClick={() => setUnit(u)}
+                        aria-pressed={unit === u}
+                        onClick={() => { if (unit !== u) { setWeight(Number((u === "kg" ? weight * 0.453592 : weight / 0.453592).toFixed(1))); setUnit(u); } }}
                         className={`rounded-full border-[3px] border-[#251A14] px-3 py-1.5 text-xs font-bold uppercase transition-colors ${
                           unit === u ? "bg-[#251A14] text-[#FFF6E9]" : "bg-white text-[#251A14]"
                         }`}
@@ -421,10 +453,10 @@ export default function Home() {
             </div>
 
             <div className="mt-8 flex gap-3">
-              <button onClick={handleShowTargets} className={BTN_PRIMARY}>
+              <button onClick={handleShowTargets} disabled={profile.age < 18 || profile.age > 100 || weight <= 0 || profile.heightCm < 100 || profile.heightCm > 250} className={BTN_PRIMARY + " disabled:opacity-50"}>
                 {onboarded ? "Save changes" : "Show my targets"}
               </button>
-              {onboarded && (
+              {formOpen && (
                 <button onClick={() => setEditingProfile(false)} className={BTN_SECONDARY}>
                   Cancel
                 </button>
@@ -435,11 +467,7 @@ export default function Home() {
       </section>
 
       {/* Dashboard */}
-      <div
-        className={`transition-all duration-500 ease-out ${
-          formOpen ? "pointer-events-none max-h-0 overflow-hidden opacity-0" : "max-h-[20000px] opacity-100"
-        }`}
-      >
+      <div hidden={!dashboardOpen}>
         <section id="targets" className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
           <div className="grid gap-8 md:grid-cols-[0.9fr_1.1fr]">
             <div className={`${CARD} flex flex-col items-center justify-center p-8 text-center`}>
@@ -494,38 +522,14 @@ export default function Home() {
         </section>
 
         <section className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
-          <div className="grid gap-6 md:grid-cols-2">
-            <StreakCard current={streakCurrent} longest={streakLongest} />
+          <div className="grid gap-6">
+
             <WeeklySummaryCard
               days={weeklySummary.days}
               avgCalories={weeklySummary.avgCalories}
               avgProtein={weeklySummary.avgProtein}
-              daysHit={weeklySummary.daysHit}
+              loggedDays={weeklySummary.loggedDays}
             />
-          </div>
-        </section>
-
-        <section id="picks" className="mx-auto max-w-6xl px-6 pb-16 md:px-12">
-          <h2 className={`${display.className} text-xl font-extrabold`}>Today&apos;s picks</h2>
-          <p className="mt-1 text-sm font-medium text-[#251A14]/50">Rotated daily, built around your {calories} kcal target.</p>
-          <div className="mt-6 grid gap-6 md:grid-cols-4">
-            {recommended.map((meal) => (
-              <div key={meal.tag} className={`${CARD} p-5`}>
-                <span
-                  className="inline-block rounded-full border-2 border-[#251A14] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#251A14]"
-                  style={{ backgroundColor: TAG_COLOR[meal.tag] === "#251A14" ? "#FFF6E9" : TAG_COLOR[meal.tag] }}
-                >
-                  {meal.tag}
-                </span>
-                <h3 className={`${display.className} mt-3 text-base font-bold leading-tight`}>{meal.name}</h3>
-                <div className={`${mono.className} mt-3 space-y-1 text-xs font-medium text-[#251A14]/60`}>
-                  <div className="flex justify-between"><span>Calories</span><span className="font-bold text-[#251A14]">{meal.calories}</span></div>
-                  <div className="flex justify-between"><span>Protein</span><span>{meal.protein}g</span></div>
-                  <div className="flex justify-between"><span>Carbs</span><span>{meal.carbs}g</span></div>
-                  <div className="flex justify-between"><span>Fat</span><span>{meal.fat}g</span></div>
-                </div>
-              </div>
-            ))}
           </div>
         </section>
 
@@ -537,11 +541,12 @@ export default function Home() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={imagePreview} alt="Selected meal" className="mx-auto max-h-56 rounded-2xl border-[3px] border-[#251A14] object-cover" />
               ) : (
-                <p className="text-sm font-semibold text-[#251A14]/50">Upload a photo of your meal</p>
+                <p className="text-sm font-semibold text-[#251A14]/50">Choose a photo to preview</p>
               )}
-              <label className={`${BTN_SECONDARY} mt-4 inline-block cursor-pointer text-xs uppercase tracking-wide`}>
+              <p className="mt-3 text-sm">Scan meal sends a resized photo through PLATE to Google Gemini for analysis. Logging saves a copy in this browser. Delete the entry to remove that local copy.</p>
+              <label className={`${BTN_SECONDARY} focus-within:outline mt-4 inline-block cursor-pointer text-xs uppercase tracking-wide`}>
                 {imagePreview ? "Choose a different photo" : "Choose photo"}
-                <input type="file" accept="image/*" capture="environment" onChange={handleFileChange} className="hidden" />
+                <input type="file" accept="image/*" capture="environment" disabled={scanning} onChange={handleFileChange} className="sr-only" />
               </label>
               {imagePreview && !pendingMeal && (
                 <button
@@ -552,7 +557,7 @@ export default function Home() {
                   {scanning ? "Analyzing..." : "Scan meal"}
                 </button>
               )}
-              {scanError && <p className="mt-3 text-xs font-semibold text-[#FF5A5F]">{scanError}</p>}
+              {scanError && <p role="alert" className="mt-3 text-xs font-semibold text-[#FF5A5F]">{scanError}</p>}
             </div>
 
             <div className={`${CARD} p-6`}>
@@ -561,6 +566,15 @@ export default function Home() {
                   <p className="mb-3 text-[11px] font-bold uppercase tracking-wide text-[#251A14]/50">
                     Review before logging · confidence: {pendingMeal.confidence}
                   </p>
+                  <label className="mb-3 block text-sm font-bold">Foods in the photo
+                    <input className="mt-1 w-full rounded-xl border-2 p-2" value={pendingMeal.ingredients ?? ""} onChange={e => setPendingMeal({...pendingMeal, ingredients:e.target.value})} />
+                  </label>
+                  <label className="mb-3 block text-sm font-bold">Portion relative to photo
+                    <select className="ml-2 rounded-lg border-2 p-1" value={portionScale} onChange={e => changeScanPortion(Number(e.target.value))}>
+                      <option value={0.5}>Half</option><option value={1}>As pictured</option><option value={2}>Double</option>
+                    </select>
+                  </label>
+                  <p className="mb-3 text-sm">Check portion sizes and adjust the estimates below. Editing the food list does not recalculate them.</p>
                   <MealEditor value={pendingMeal} onChange={(v) => setPendingMeal({ ...pendingMeal, ...v })} />
                   <div className="mt-4 flex gap-2">
                     <button onClick={confirmScan} className={`${BTN_PRIMARY} flex-1 text-xs uppercase tracking-wide`}>
@@ -664,6 +678,7 @@ export default function Home() {
                             <button onClick={() => deleteEntry(entry.id)} aria-label="Delete entry" className="text-[#251A14]/40 hover:text-[#FF5A5F]">×</button>
                           </div>
                         </div>
+                        {entry.ingredients && <p className="text-sm">{entry.ingredients}</p>}
                         <p className={`${mono.className} mt-1 text-[10px] font-semibold text-[#251A14]/40`}>
                           {new Date(entry.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                         </p>

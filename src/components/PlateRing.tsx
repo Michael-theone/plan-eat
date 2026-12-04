@@ -31,12 +31,11 @@ export default function PlateRing({ segments, progress, size = 220, centerValue,
   const total = segments.reduce((s, seg) => s + seg.value, 0) || 1;
   const gap = outerCirc * 0.015;
 
-  let cumulative = 0;
-  const arcs = segments.map((seg) => {
+  const arcs = segments.map((seg, index) => {
     const fraction = seg.value / total;
     const length = Math.max(0, fraction * outerCirc - gap);
-    const offset = -cumulative;
-    cumulative += fraction * outerCirc;
+    const preceding = segments.slice(0, index).reduce((sum, item) => sum + item.value, 0);
+    const offset = -preceding / total * outerCirc;
     return { ...seg, length, offset };
   });
 

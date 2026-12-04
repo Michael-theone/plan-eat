@@ -4,19 +4,19 @@ import { IBM_Plex_Mono } from "next/font/google";
 
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"] });
 
-interface DayHit {
+interface LogDay {
   label: string;
-  hit: boolean;
+  logged: boolean;
 }
 
 interface WeeklySummaryCardProps {
-  days: DayHit[];
+  days: LogDay[];
   avgCalories: number;
   avgProtein: number;
-  daysHit: number;
+  loggedDays: number;
 }
 
-export default function WeeklySummaryCard({ days, avgCalories, avgProtein, daysHit }: WeeklySummaryCardProps) {
+export default function WeeklySummaryCard({ days, avgCalories, avgProtein, loggedDays }: WeeklySummaryCardProps) {
   return (
     <div className="rounded-3xl border-[3px] border-[#251A14] bg-white p-6 shadow-[4px_4px_0_0_#251A14]">
       <p className={`${mono.className} text-[10px] font-bold uppercase tracking-[0.2em] text-[#251A14]/50`}>
@@ -29,7 +29,7 @@ export default function WeeklySummaryCard({ days, avgCalories, avgProtein, daysH
             <span className="text-[10px] font-bold uppercase text-[#251A14]/50">{d.label}</span>
             <span
               className={`h-3.5 w-3.5 rounded-full border-2 border-[#251A14] ${
-                d.hit ? "bg-[#8BC34A]" : "bg-white"
+                d.logged ? "bg-[#8BC34A]" : "bg-white"
               }`}
             />
           </div>
@@ -46,8 +46,8 @@ export default function WeeklySummaryCard({ days, avgCalories, avgProtein, daysH
           <p className="text-[10px] font-bold uppercase text-[#251A14]/50">Avg protein</p>
         </div>
         <div>
-          <p className="text-xl font-extrabold text-[#251A14]">{daysHit}/7</p>
-          <p className="text-[10px] font-bold uppercase text-[#251A14]/50">Days on target</p>
+          <p className="text-xl font-extrabold text-[#251A14]">{loggedDays}/7</p>
+          <p className="text-[10px] font-bold uppercase text-[#251A14]/50">Days with meals</p>
         </div>
       </div>
     </div>
